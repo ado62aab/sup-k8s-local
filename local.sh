@@ -77,7 +77,7 @@ case "${1:-up}" in
     create_namespace
     prepare_graphdb_license
     prepare_metaphactory_secrets
-    docker --context "$context" build --tag slp-local/git-http:1 gitops/git-http
+    docker --context "$context" build --tag slp-local/git-http:2 gitops/git-http
     "${flux_kube[@]}" apply --server-side -k gitops
     "${flux_kube[@]}" rollout status deployment/slp-local-git --timeout=2m
     reconcile_gitops gitrepository/slp-k8s-local

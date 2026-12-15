@@ -21,7 +21,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: git-http
-          image: slp-local/git-http:1
+          image: slp-local/git-http:2
           imagePullPolicy: Never
           ports:
             - name: http

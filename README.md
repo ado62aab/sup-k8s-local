@@ -14,14 +14,14 @@ Jedes Chart erzeugt ein StatefulSet mit einem Anwendungs-Pod und Init-Containern
 1. Installiere mit der [Flux CLI](https://fluxcd.io/flux/installation/) die Source- und Helm-Controller. Verwendet wurde Flux 2.10.2.
 
    ```sh
-   flux install --context rancher-desktop --components=source-controller,helm-controller
+   flux install --context rancher-desktop --components=source-controller,helm-controller,kustomize-controller
    ```
 
 2. Lege eine für deinen Einsatz gültige GraphDB-Lizenz als `.secrets/graphdb.license` ab. Alternativ kannst du mit `GRAPHDB_LICENSE_FILE` den Pfad zur Datei übergeben. [GraphDB-Lizenz beziehen und einrichten](https://graphdb.ontotext.com/documentation/11.5/set-up-your-license.html)
 3. Führe `./local.sh registry` aus. Gib im Terminal den Benutzernamen und das von metaphacts erhaltene Passwort oder Token ein. Die Eingabe bleibt verdeckt und das Skript legt das Image-Pull-Secret im Cluster an. [metaphactory-Registry-Zugang](https://github.com/metaphacts/metaphactory-kubernetes-helm-charts#preparation)
-4. Führe `./local.sh up` aus. Das Skript richtet die Secrets ein, wendet die Kustomize-Manifeste an und wartet auf die Flux-Releases. Flux lädt die Charts und führt die Installation aus. Der GraphDB-Chart-Job legt die drei Repositories an. Ein Helm-Test prüft sie per SPARQL, bevor Flux metaphactory installiert.
+4. Führe `./local.sh bootstrap` aus, wenn der Git-Dienst und die Flux-Synchronisierung im Cluster fehlen. Das Kommando richtet die Secrets ein, baut das lokale Git-HTTP-Image und wendet [gitops/](gitops) an. Die Manifeste für den Git-Dienst verwenden den absoluten `.git`-Pfad und die Benutzer-ID dieser Rancher-Desktop-VM. Passe beides in [git-server.yaml](gitops/git-server.yaml) an, wenn du den Checkout verschiebst oder eine andere VM verwendest.
 
-`./local.sh graphdb` wendet nur die GraphDB-Manifeste an. `./local.sh status` zeigt den Zustand der Quellen, Releases, Pods und Volumes.
+Flux liest die YAMLs aus Git, lädt die Charts und führt die Installation aus. Der GraphDB-Chart-Job legt die drei Repositories an. Ein Helm-Test prüft sie per SPARQL, bevor Flux metaphactory installiert. `./local.sh status` zeigt den Zustand der Git-Quelle, Flux-Synchronisierung, Releases, Pods und Volumes.
 
 ## Anwendungen im Browser öffnen
 
@@ -57,11 +57,19 @@ metaphactory verwendet den internen Service `http://graphdb:7200`.
 
 Die GraphDB-Repositorydefinitionen liegen in [k8s/graphdb/repositories](k8s/graphdb/repositories). Der Helm-Job legt fehlende Repositories an. Änderungen an bestehenden Repositories nimmst du über GraphDB vor. Über den SPARQL-Editor von metaphactory kannst du das Standard-Repository mit `ASK {}` prüfen. Erwartet wird `true`.
 
-Wende Änderungen mit `./local.sh up` an. Sobald die Secrets vorhanden sind, kannst du die Manifeste auch direkt anwenden.
+## Änderungen über Git synchronisieren
+
+Flux liest den Branch `main` über einen internen Git-HTTP-Service. Der Service bindet ausschließlich `.git` schreibgeschützt ein. Die [Flux-Kustomization](gitops/sync.yaml) synchronisiert daraus `./k8s`. Der Namespace selbst ist vom Pruning ausgenommen.
+
+Auf diesem Mac kannst du mit `./local.sh git` die Git-Installation in Rancher Desktop verwenden. Falls `git` auf dem Mac installiert ist, funktionieren die normalen Git-Befehle im selben Checkout ebenfalls.
 
 ```sh
-kubectl --context rancher-desktop apply --server-side -k k8s
+./local.sh git add k8s
+./local.sh git commit -m "Kubernetes-Konfiguration aktualisieren"
+./local.sh status
 ```
+
+Ein Commit auf `main` genügt. Die Git-Quelle prüft alle 30 Sekunden auf neue Commits. Mit `./local.sh up` kannst du die Synchronisierung sofort anstoßen. Sobald du ein privates Remote verwendest, kannst du die `GitRepository`-URL in [sync.yaml](gitops/sync.yaml) auf dieses Remote ändern. Dann liest Flux die Commits nach dem Push. [Flux GitRepository](https://fluxcd.io/flux/components/source/gitrepositories/) · [Flux Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/)
 
 Wenn du nur die Verbindungs-Konfiguration von metaphactory änderst, starte nach der Flux-Reconciliation dessen StatefulSet neu, damit der Prozess die ConfigMap erneut einliest.
 
@@ -69,5 +77,3 @@ Wenn du nur die Verbindungs-Konfiguration von metaphactory änderst, starte nach
 kubectl --context rancher-desktop -n slp-local rollout restart statefulset/metaphactory
 kubectl --context rancher-desktop -n slp-local rollout status statefulset/metaphactory
 ```
-
-Für den GitOps-Workflow kannst du später ein vom Cluster erreichbares Git-Repository anbinden. Ergänze dafür den Flux Kustomize Controller und richte eine Flux-`Kustomization` mit `spec.path: ./k8s` ein. Die lokalen Secrets bleiben im Namespace `slp-local`. [Flux HelmRelease](https://fluxcd.io/flux/components/helm/helmreleases/) · [Flux Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/)
