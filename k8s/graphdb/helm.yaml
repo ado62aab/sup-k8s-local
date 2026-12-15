@@ -1,0 +1,31 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: ontotext
+spec:
+  interval: 1h
+  url: https://maven.ontotext.com/repository/helm-public/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: graphdb
+spec:
+  releaseName: graphdb
+  interval: 10m
+  timeout: 5m
+  chart:
+    spec:
+      chart: graphdb
+      version: "12.7.3"
+      sourceRef:
+        kind: HelmRepository
+        name: ontotext
+  valuesFrom:
+    - kind: ConfigMap
+      name: graphdb-values
+  values:
+    repositories:
+      existingConfigmap: graphdb-repositories
+  test:
+    enable: true

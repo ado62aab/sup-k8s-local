@@ -1,0 +1,64 @@
+fullnameOverride: graphdb
+replicas: 1
+
+license:
+  existingSecret: graphdb-license
+
+configuration:
+  externalUrl: http://localhost:7200/
+  javaArguments: -Xms512m -Xmx2g
+
+security:
+  enabled: false
+
+ingress:
+  enabled: false
+
+service:
+  type: ClusterIP
+
+persistence:
+  volumeClaimTemplate:
+    spec:
+      storageClassName: local-path
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 8Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 2Gi
+  limits:
+    memory: 3Gi
+
+# The upstream provisioning hook creates the repositories. This test gates Flux readiness.
+extraObjects:
+  - apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: graphdb-sparql-test
+      annotations:
+        helm.sh/hook: test
+        helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          containers:
+            - name: sparql
+              image: '{{ include "graphdb.image" . }}'
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  for repo in metaphactory assets tests; do
+                    curl --fail-with-body --silent --show-error --max-time 15 \
+                      --get --data-urlencode 'query=ASK {}' \
+                      --header 'Accept: application/sparql-results+json' \
+                      "http://graphdb:7200/repositories/$repo"
+                  done

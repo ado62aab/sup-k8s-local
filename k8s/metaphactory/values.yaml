@@ -1,0 +1,54 @@
+container:
+  tag: "6.1.0"
+  imagePullSecretName: metaphactory-regcred
+  credentialsSecretName: metaphactory-repository
+  persistentVolumeSize: 1Gi
+  readinessProbe:
+    initialDelaySeconds: 10
+
+storage:
+  storageClass: local-path
+
+service:
+  type: ClusterIP
+
+ingress:
+  enabled: false
+
+config:
+  environmentProp: |
+    enableLocalUsers=true
+  ssoOidcParams: ""
+
+database:
+  enabled: true
+
+# Unauthenticated GraphDB connections for this local namespace.
+rawDatabaseConfig:
+  default: |
+    @prefix rep: <http://www.openrdf.org/config/repository#> .
+    @prefix hr: <http://www.openrdf.org/config/repository/http#> .
+    [] a rep:Repository ;
+       rep:repositoryID "default" ;
+       rep:repositoryImpl [
+         rep:repositoryType "metaphactory:GraphDBRepository" ;
+         hr:repositoryURL <http://graphdb:7200/repositories/metaphactory>
+       ] .
+  assets: |
+    @prefix rep: <http://www.openrdf.org/config/repository#> .
+    @prefix hr: <http://www.openrdf.org/config/repository/http#> .
+    [] a rep:Repository ;
+       rep:repositoryID "assets" ;
+       rep:repositoryImpl [
+         rep:repositoryType "metaphactory:GraphDBRepository" ;
+         hr:repositoryURL <http://graphdb:7200/repositories/assets>
+       ] .
+  tests: |
+    @prefix rep: <http://www.openrdf.org/config/repository#> .
+    @prefix hr: <http://www.openrdf.org/config/repository/http#> .
+    [] a rep:Repository ;
+       rep:repositoryID "tests" ;
+       rep:repositoryImpl [
+         rep:repositoryType "metaphactory:GraphDBRepository" ;
+         hr:repositoryURL <http://graphdb:7200/repositories/tests>
+       ] .

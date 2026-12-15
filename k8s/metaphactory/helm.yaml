@@ -1,0 +1,28 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: metaphacts
+spec:
+  interval: 1h
+  url: https://metaphacts.github.io/metaphactory-kubernetes-helm-charts/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: metaphactory
+spec:
+  releaseName: metaphactory
+  interval: 10m
+  timeout: 5m
+  dependsOn:
+    - name: graphdb
+  chart:
+    spec:
+      chart: metaphactory
+      version: "1.13.0"
+      sourceRef:
+        kind: HelmRepository
+        name: metaphacts
+  valuesFrom:
+    - kind: ConfigMap
+      name: metaphactory-values

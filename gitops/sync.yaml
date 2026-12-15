@@ -1,0 +1,33 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: slp-k8s-local
+spec:
+  interval: 30s
+  timeout: 30s
+  url: http://slp-local-git.flux-system.svc.cluster.local:8080/cgi-bin/git/slp-k8s-local.git
+  ref:
+    branch: main
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: slp-k8s-local
+spec:
+  interval: 1m
+  path: ./k8s
+  prune: true
+  deletionPolicy: Orphan
+  sourceRef:
+    kind: GitRepository
+    name: slp-k8s-local
+  timeout: 5m
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: graphdb
+      namespace: slp-local
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: metaphactory
+      namespace: slp-local
