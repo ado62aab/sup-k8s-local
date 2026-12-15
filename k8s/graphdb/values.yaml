@@ -5,7 +5,7 @@ license:
   existingSecret: graphdb-license
 
 configuration:
-  externalUrl: http://localhost:7200/
+  externalUrl: http://graphdb.localhost/
   javaArguments: -Xms512m -Xmx2g
 
 security:

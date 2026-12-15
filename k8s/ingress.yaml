@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: slp-local
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: metaphactory.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: metaphactory
+                port:
+                  number: 80
+    - host: graphdb.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: graphdb
+                port:
+                  number: 7200

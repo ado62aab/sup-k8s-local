@@ -1,79 +1,145 @@
-# metaphactory und GraphDB auf Rancher Desktop
+# sup-k8s-local – metaphactory und GraphDB lokal starten
 
-Die Umgebung verwendet Rancher Desktop mit Kubernetes und Moby. Die Anwendungen laufen im Namespace `slp-local` im Kontext `rancher-desktop`. Für die Befehle auf dem Mac sind keine Adminrechte erforderlich. Die Installation der Flux-Controller benötigt Adminrechte **im lokalen Kubernetes-Cluster**.
+Dieses Setup ist für macOS mit Rancher Desktop gedacht. Flux installiert die offiziellen Helm-Charts im Namespace `slp-local`. Rancher Desktops Traefik leitet die Browser-Anfragen an die beiden Anwendungen weiter.
 
-| Anwendung | Hersteller-Chart | Image | Persistenz |
-| --- | --- | --- | --- |
-| GraphDB | [Ontotext / Graphwise](https://github.com/Ontotext-AD/graphdb-helm) 12.7.3 | `ontotext/graphdb:11.5.3` | 8 GiB für GraphDB-Daten |
-| metaphactory | [metaphacts](https://github.com/metaphacts/metaphactory-kubernetes-helm-charts) 1.13.0 | `metaphacts/metaphactory:6.1.0` | Je 1 GiB für `/runtime-data`, `/apps` und `/storage` |
+## Voraussetzungen
 
-Jedes Chart erzeugt ein StatefulSet mit einem Anwendungs-Pod und Init-Containern. Die PVCs verwenden Rancher Desktops StorageClass `local-path` und bleiben bei Pod-Neustarts erhalten. Beim Löschen der PVCs oder Zurücksetzen von Rancher Desktop können Daten verloren gehen.
-
-## Start auf einem neuen Rancher-Desktop-Cluster
-
-1. Installiere mit der [Flux CLI](https://fluxcd.io/flux/installation/) die Source- und Helm-Controller. Verwendet wurde Flux 2.10.2.
-
-   ```sh
-   flux install --context rancher-desktop --components=source-controller,helm-controller,kustomize-controller
-   ```
-
-2. Lege eine für deinen Einsatz gültige GraphDB-Lizenz als `.secrets/graphdb.license` ab. Alternativ kannst du mit `GRAPHDB_LICENSE_FILE` den Pfad zur Datei übergeben. [GraphDB-Lizenz beziehen und einrichten](https://graphdb.ontotext.com/documentation/11.5/set-up-your-license.html)
-3. Führe `./local.sh registry` aus. Gib im Terminal den Benutzernamen und das von metaphacts erhaltene Passwort oder Token ein. Die Eingabe bleibt verdeckt und das Skript legt das Image-Pull-Secret im Cluster an. [metaphactory-Registry-Zugang](https://github.com/metaphacts/metaphactory-kubernetes-helm-charts#preparation)
-4. Führe `./local.sh bootstrap` aus, wenn der Git-Dienst und die Flux-Synchronisierung im Cluster fehlen. Das Kommando richtet die Secrets ein, baut das lokale Git-HTTP-Image und wendet [gitops/](gitops) an. Die Manifeste für den Git-Dienst verwenden den absoluten `.git`-Pfad und die Benutzer-ID dieser Rancher-Desktop-VM. Passe beides in [git-server.yaml](gitops/git-server.yaml) an, wenn du den Checkout verschiebst oder eine andere VM verwendest.
-
-Flux liest die YAMLs aus Git, lädt die Charts und führt die Installation aus. Der GraphDB-Chart-Job legt die drei Repositories an. Ein Helm-Test prüft sie per SPARQL, bevor Flux metaphactory installiert. `./local.sh status` zeigt den Zustand der Git-Quelle, Flux-Synchronisierung, Releases, Pods und Volumes.
-
-## Anwendungen im Browser öffnen
-
-Die Kubernetes-Services sind vom Mac über lokale Port-Forwards erreichbar. Starte die Befehle in **zwei Terminals** und lass sie geöffnet.
-
-```sh
-kubectl --context rancher-desktop -n slp-local port-forward service/metaphactory 8080:80
-```
-
-Öffne [metaphactory](http://localhost:8080) mit dem lokalen Standardzugang `admin` / `admin`.
-
-```sh
-kubectl --context rancher-desktop -n slp-local port-forward service/graphdb 7200:7200
-```
-
-Öffne die [GraphDB Workbench](http://localhost:7200). GraphDB verwendet in dieser Umgebung keine Anwendungs-Authentifizierung.
-
-Nach einem Pod-Neustart kann `kubectl port-forward` enden. Starte den jeweiligen Befehl erneut, falls der Browser keine Verbindung herstellen kann. Alternativ kannst du beide Services in Rancher Desktop unter [Port Forwarding](https://docs.rancherdesktop.io/ui/port-forwarding/) auf die gleichen lokalen Ports weiterleiten.
-
-## Konfiguration und Flux
-
-- [GraphDB HelmRelease und HelmRepository](k8s/graphdb/helm.yaml) und [GraphDB Values](k8s/graphdb/values.yaml)
-- [metaphactory HelmRelease und HelmRepository](k8s/metaphactory/helm.yaml) und [metaphactory Values](k8s/metaphactory/values.yaml)
-- [Gemeinsamer Kustomize-Einstiegspunkt](k8s/kustomization.yaml)
-
-metaphactory verwendet den internen Service `http://graphdb:7200`.
-
-| ID in metaphactory | GraphDB-Repository |
+| Werkzeug | Installation und Einrichtung |
 | --- | --- |
-| `default` | `metaphactory` |
-| `assets` | `assets` |
-| `tests` | `tests` |
+| Git | Installiere [Git für macOS](https://git-scm.com/install/mac), zum Beispiel über die Apple Command Line Tools mit `xcode-select --install` oder über ein eingerichtetes Homebrew mit `brew install git`. Richte für Commits `user.name` und `user.email` ein. Auf einem verwalteten Mac kannst du Git über den freigegebenen Installationsweg beziehen. |
+| Rancher Desktop | Installiere [Rancher Desktop](https://docs.rancherdesktop.io/getting-started/installation/). Aktiviere Kubernetes und Traefik und wähle **dockerd (moby)** als Container-Engine. Für die Flux-Installation brauchst du Adminrechte im lokalen Kubernetes-Cluster. |
+| kubectl und Helm | Rancher Desktop liefert beide im CLI-Verzeichnis `~/.rd/bin` mit. Aktiviere in Rancher Desktop die automatische PATH-Verwaltung oder füge das Verzeichnis deinem `PATH` hinzu. Falls du Helm separat installieren möchtest, verwende `brew install helm` oder die [Helm-Binärdatei](https://helm.sh/docs/intro/install/). Die lokale Helm-CLI dient hier zur Diagnose. Flux installiert die Charts im Cluster. |
+| Flux CLI | Installiere die CLI mit `brew install fluxcd/tap/flux` oder lade die passende [macOS-Binärdatei](https://github.com/fluxcd/flux2/releases/tag/v2.10.2) für Apple Silicon (`darwin_arm64`) bzw. Intel (`darwin_amd64`) herunter. Entpacke `flux` in ein Verzeichnis in deinem `PATH`, zum Beispiel `~/.local/bin`. Das Setup wurde mit Flux 2.10.2 getestet. |
 
-Die GraphDB-Repositorydefinitionen liegen in [k8s/graphdb/repositories](k8s/graphdb/repositories). Der Helm-Job legt fehlende Repositories an. Änderungen an bestehenden Repositories nimmst du über GraphDB vor. Über den SPARQL-Editor von metaphactory kannst du das Standard-Repository mit `ASK {}` prüfen. Erwartet wird `true`.
-
-## Änderungen über Git synchronisieren
-
-Flux liest den Branch `main` über einen internen Git-HTTP-Service. Der Service bindet ausschließlich `.git` schreibgeschützt ein. Die [Flux-Kustomization](gitops/sync.yaml) synchronisiert daraus `./k8s`. Der Namespace selbst ist vom Pruning ausgenommen.
-
-Auf diesem Mac kannst du mit `./local.sh git` die Git-Installation in Rancher Desktop verwenden. Falls `git` auf dem Mac installiert ist, funktionieren die normalen Git-Befehle im selben Checkout ebenfalls.
+Prüfe die Werkzeuge und den Cluster, bevor du fortfährst.
 
 ```sh
-./local.sh git add k8s
-./local.sh git commit -m "Kubernetes-Konfiguration aktualisieren"
-./local.sh status
+export PATH="$HOME/.rd/bin:$HOME/.local/bin:$PATH"
+git --version
+git config --get user.name
+git config --get user.email
+docker --context rancher-desktop info --format '{{.ServerVersion}}'
+helm version --short
+flux version --client
+kubectl --context rancher-desktop get nodes
+kubectl --context rancher-desktop get ingressclass traefik
 ```
 
-Ein Commit auf `main` genügt. Die Git-Quelle prüft alle 30 Sekunden auf neue Commits. Mit `./local.sh up` kannst du die Synchronisierung sofort anstoßen. Sobald du ein privates Remote verwendest, kannst du die `GitRepository`-URL in [sync.yaml](gitops/sync.yaml) auf dieses Remote ändern. Dann liest Flux die Commits nach dem Push. [Flux GitRepository](https://fluxcd.io/flux/components/source/gitrepositories/) · [Flux Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/)
+Der Rancher-Desktop-Knoten sollte `Ready` sein. Die IngressClass `traefik` sollte den Controller `traefik.io/ingress-controller` anzeigen.
 
-Wenn du nur die Verbindungs-Konfiguration von metaphactory änderst, starte nach der Flux-Reconciliation dessen StatefulSet neu, damit der Prozess die ConfigMap erneut einliest.
+Falls die Git-Identität fehlt, trag deinen Namen und deine Firmen-E-Mail ein.
 
 ```sh
-kubectl --context rancher-desktop -n slp-local rollout restart statefulset/metaphactory
-kubectl --context rancher-desktop -n slp-local rollout status statefulset/metaphactory
+git config --global user.name 'Vorname Nachname'
+git config --global user.email 'name@firma.example'
 ```
+
+## 1. Repo auschecken
+
+Klone den Branch `main` in einen Ordner unter deinem Home-Verzeichnis, den die Rancher-Desktop-VM lesen kann.
+
+```sh
+git clone --branch main https://github.com/ado62aab/sup-k8s-local.git slp-k8s-local
+cd slp-k8s-local
+```
+
+## 2. Secrets einrichten
+
+### GraphDB-Lizenz
+
+Wähle bei Graphwise **Request GraphDB License**. GraphDB 11 benötigt eine gültige Lizenzdatei. [GraphDB-Lizenz beziehen](https://graphwise.ai/components/graphdb/#:~:text=Request%20GraphDB%20License)
+
+Lege die erhaltene Datei im Checkout unter `.secrets/graphdb.license` ab. Ersetze den Beispielpfad unten durch den Pfad zur heruntergeladenen Datei.
+
+```sh
+mkdir -p .secrets
+chmod 700 .secrets
+install -m 600 /pfad/zur/heruntergeladenen-lizenz .secrets/graphdb.license
+```
+
+### metaphactory-Registry-Zugang
+
+Beantrage bei metaphacts den Zugang mit der Option **Docker – any graph database**. Du erhältst Zugangsdaten für das private Docker-Hub-Image `metaphacts/metaphactory`. [metaphactory-Zugang beantragen](https://metaphacts.com/get-started) · [Offizielle Anleitung zum Registry-Zugang](https://github.com/metaphacts/metaphactory-kubernetes-helm-charts#preparation)
+
+```sh
+./local.sh registry
+```
+
+Gib den Benutzernamen und das erhaltene Passwort oder Token im Terminal ein. Die Eingabe des Passworts bleibt verdeckt. Das Skript erstellt `metaphactory-regcred` als Kubernetes-Secret. `.secrets/` ist in Git ausgeschlossen.
+
+## 3. Lokal starten
+
+Installiere beim ersten Start auf einem neuen Rancher-Desktop-Cluster die drei Flux-Controller und starte danach das Projekt.
+
+```sh
+flux install --context rancher-desktop \
+  --components=source-controller,helm-controller,kustomize-controller
+
+./local.sh bootstrap
+```
+
+Der Bootstrap legt die Kubernetes-Secrets an und startet einen internen Git-Dienst, der `.git` aus deinem Checkout schreibgeschützt bereitstellt. Flux liest den Branch `main` und wendet [`./k8s`](k8s) an. Der GraphDB-Chart-Job legt die Repositories `metaphactory`, `assets` und `tests` an. Ein SPARQL-Test prüft die drei Repositories, bevor Flux metaphactory installiert.
+
+Für spätere Konfigurationsänderungen genügt ein Commit auf `main`. Flux prüft die lokale Git-Quelle alle 30 Sekunden. Mit `./local.sh up` kannst du die Synchronisierung sofort anstoßen. [Flux-Quelle und Kustomization](gitops/sync.yaml)
+
+## 4. UIs über Traefik öffnen
+
+Wenn Traefik auf dem Mac an Port 80 erreichbar ist, genügen die [Ingress-Regeln](k8s/ingress.yaml).
+
+| UI | URL | Anmeldung |
+| --- | --- | --- |
+| metaphactory | [http://metaphactory.localhost/](http://metaphactory.localhost/) | `admin` / `admin` |
+| GraphDB Workbench | [http://graphdb.localhost/](http://graphdb.localhost/) | Lokaler Zugriff ohne Anmeldung |
+
+Falls Port 80 auf deinem Mac nicht erreichbar ist, leite einmal **Traefiks** HTTP-Port auf einen freien lokalen Port weiter. Lass das Terminal dafür geöffnet.
+
+```sh
+kubectl --context rancher-desktop -n kube-system port-forward svc/traefik 8888:80
+```
+
+Beide Ingress-Regeln sind dann über [metaphactory.localhost:8888](http://metaphactory.localhost:8888/) und [graphdb.localhost:8888](http://graphdb.localhost:8888/) erreichbar.
+
+## 5. Installation prüfen
+
+### Flux hat den Commit angewendet
+
+```sh
+kubectl --context rancher-desktop -n flux-system get gitrepositories,kustomizations
+```
+
+Erwartet wird für beide Ressourcen `READY=True`. Die Revision von `GitRepository/slp-k8s-local` und die angewendete Revision von `Kustomization/slp-k8s-local` zeigen denselben Commit `main@sha1:…`.
+
+### Anwendungen, Speicher und Ingress sind bereit
+
+```sh
+kubectl --context rancher-desktop -n slp-local get helmreleases,pods,pvc,ingress
+```
+
+| Ressource | Erwartete Ausgabe |
+| --- | --- |
+| HelmReleases `graphdb`, `metaphactory` | `READY=True` |
+| Pods `graphdb-0`, `metaphactory-0` | `READY 1/1` und `STATUS Running` |
+| PVCs | Vier Claims mit `STATUS Bound` und StorageClass `local-path` |
+| Ingress `slp-local` | Klasse `traefik` und Hosts `metaphactory.localhost,graphdb.localhost` |
+
+### metaphactory kann GraphDB abfragen
+
+```sh
+kubectl --context rancher-desktop -n slp-local exec statefulset/metaphactory \
+  -c metaphactory -- curl --fail --silent --show-error \
+  --user admin:admin --get --data-urlencode 'query=ASK {}' \
+  --header 'Accept: application/sparql-results+json' http://metaphactory/sparql
+```
+
+Erwartet wird eine SPARQL-JSON-Antwort mit `"boolean": true`. Die Abfrage läuft über den metaphactory-Service gegen das GraphDB-Repository `metaphactory`.
+
+Bei einem Pod-Fehler zeigt `kubectl --context rancher-desktop -n slp-local describe pod metaphactory-0` die Kubernetes-Events. Für einen Fehler bei GraphDB verwende denselben Befehl mit `graphdb-0`.
+
+## Konfiguration im Repo
+
+| Komponente | HelmRelease und Quelle | Values |
+| --- | --- | --- |
+| GraphDB 11.5.3 | [graphdb/helm.yaml](k8s/graphdb/helm.yaml) | [graphdb/values.yaml](k8s/graphdb/values.yaml) |
+| metaphactory 6.1.0 | [metaphactory/helm.yaml](k8s/metaphactory/helm.yaml) | [metaphactory/values.yaml](k8s/metaphactory/values.yaml) |
+
+metaphactory erreicht GraphDB intern unter `http://graphdb:7200`. Die Definitionen der drei GraphDB-Repositories liegen in [k8s/graphdb/repositories](k8s/graphdb/repositories).
