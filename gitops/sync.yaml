@@ -5,7 +5,7 @@ metadata:
 spec:
   interval: 30s
   timeout: 30s
-  url: http://slp-local-git.flux-system.svc.cluster.local:8080/cgi-bin/git/slp-k8s-local.git
+  url: https://github.com/ado62aab/sup-k8s-local.git
   ref:
     branch: main
 ---

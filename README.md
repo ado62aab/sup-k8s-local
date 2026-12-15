@@ -78,9 +78,9 @@ flux install --context rancher-desktop \
 ./local.sh bootstrap
 ```
 
-Der Bootstrap legt die Kubernetes-Secrets an und startet einen internen Git-Dienst, der `.git` aus deinem Checkout schreibgeschützt bereitstellt. Flux liest den Branch `main` und wendet [`./k8s`](k8s) an. Der GraphDB-Chart-Job legt die Repositories `metaphactory`, `assets` und `tests` an. Ein SPARQL-Test prüft die drei Repositories, bevor Flux metaphactory installiert.
+Der Bootstrap legt die lokalen Kubernetes-Secrets an und registriert die GitHub-Quelle in Flux. Flux liest den Branch [`main`](https://github.com/ado62aab/sup-k8s-local/tree/main) und wendet [`./k8s`](k8s) an. Der GraphDB-Chart-Job legt die Repositories `metaphactory`, `assets` und `tests` an. Ein SPARQL-Test prüft die drei Repositories, bevor Flux metaphactory installiert.
 
-Für spätere Konfigurationsänderungen genügt ein Commit auf `main`. Flux prüft die lokale Git-Quelle alle 30 Sekunden. Mit `./local.sh up` kannst du die Synchronisierung sofort anstoßen. [Flux-Quelle und Kustomization](gitops/sync.yaml)
+Pushe spätere Konfigurationsänderungen auf GitHub nach `main`. Flux prüft GitHub alle 30 Sekunden. Mit `./local.sh up` kannst du die Synchronisierung sofort anstoßen. `graphdb-license`, `metaphactory-regcred` und `metaphactory-repository` bleiben als Secrets im lokalen Namespace `slp-local`. [Flux-Quelle und Kustomization](gitops/sync.yaml)
 
 ## 4. UIs über Traefik öffnen
 

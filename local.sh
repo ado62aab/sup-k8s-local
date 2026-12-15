@@ -68,39 +68,12 @@ reconcile_gitops() {
   "${flux_kube[@]}" wait "$resource" --for=condition=Ready --timeout=6m
 }
 
-apply_git_server() {
-  local git_dir="$1" owners uid gid
-  owners="$(rdctl shell -- stat -c '%u %g' "$git_dir")"
-  read -r uid gid <<< "$owners"
-  git_dir="$(printf '%s' "$git_dir" | sed "s/'/''/g")"
-
-  "${flux_kube[@]}" patch --local -f gitops/git-deployment.yaml --type=merge -o yaml --patch "
-spec:
-  template:
-    spec:
-      securityContext:
-        runAsUser: $uid
-        runAsGroup: $gid
-      volumes:
-        - name: repository
-          hostPath:
-            path: '$git_dir'
-            type: Directory" | "${flux_kube[@]}" apply --server-side -f -
-}
-
 case "${1:-up}" in
   bootstrap)
-    if ! git_dir="$(git rev-parse --absolute-git-dir)"; then
-      printf '%s\n' 'Für den Bootstrap muss Git auf dem Mac installiert und das Repo ausgecheckt sein.' >&2
-      exit 1
-    fi
     create_namespace
     prepare_graphdb_license
     prepare_metaphactory_secrets
-    docker --context "$context" build --tag slp-local/git-http:2 gitops/git-http
-    apply_git_server "$git_dir"
     "${flux_kube[@]}" apply --server-side -k gitops
-    "${flux_kube[@]}" rollout status deployment/slp-local-git --timeout=2m
     reconcile_gitops gitrepository/slp-k8s-local
     reconcile_gitops kustomization/slp-k8s-local
     ;;

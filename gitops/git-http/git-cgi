@@ -1,6 +1,0 @@
-#!/bin/sh
-set -eu
-
-export GIT_PROJECT_ROOT=/repos
-export GIT_HTTP_EXPORT_ALL=1
-exec git -c http.receivepack=false http-backend
