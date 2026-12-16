@@ -140,6 +140,8 @@ Bei einem Pod-Fehler zeigt `kubectl --context rancher-desktop -n slp-local descr
 | Komponente | HelmRelease und Quelle | Values |
 | --- | --- | --- |
 | GraphDB 11.5.3 | [graphdb/helm.yaml](k8s/graphdb/helm.yaml) | [graphdb/values.yaml](k8s/graphdb/values.yaml) |
-| metaphactory 6.1.0 | [metaphactory/helm.yaml](k8s/metaphactory/helm.yaml) | [metaphactory/values.yaml](k8s/metaphactory/values.yaml) |
+| metaphactory | [metaphactory/helm.yaml](k8s/metaphactory/helm.yaml) | [metaphactory/values.yaml](k8s/metaphactory/values.yaml) |
+
+metaphactory verwendet den Image-Tag aus der in `metaphactory/helm.yaml` angegebenen Chart-Version.
 
 metaphactory erreicht GraphDB intern unter `http://graphdb:7200`. Die Definitionen der drei GraphDB-Repositories liegen in [k8s/graphdb/repositories](k8s/graphdb/repositories).

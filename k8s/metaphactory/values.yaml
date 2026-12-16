@@ -1,5 +1,4 @@
 container:
-  tag: "6.1.0"
   imagePullSecretName: metaphactory-regcred
   credentialsSecretName: metaphactory-repository
   persistentVolumeSize: 1Gi
